@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CS2 — Что ты выберешь?</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #0a0a0f;
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+            color: #c0c0d0;
+        }
+
+        .particles-bg {
+            position: fixed; top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none; z-index: 0;
+        }
+
+        .particle {
+            position: absolute;
+            animation: floatParticle 8s infinite;
+            opacity: 0;
+            font-size: 20px;
+        }
+
+        @keyframes floatParticle {
+            0% { transform: translateY(105vh) translateX(0); opacity: 0; }
+            10% { opacity: 0.6; }
+            90% { opacity: 0.6; }
+            100% { transform: translateY(-5vh) translateX(30px); opacity: 0; }
+        }
+
+        .container { position: relative; z-index: 1; max-width: 750px; margin: 0 auto; padding: 20px; }
+
+        .notification {
+            position: fixed; bottom: 20px; right: 20px;
+            background: #1a1a2e; border: 2px solid #ffa500;
+            color: #fff; padding: 15px 25px; border-radius: 10px;
+            z-index: 1000; opacity: 0; transform: translateX(100%);
+            transition: all 0.3s; pointer-events: none;
+            font-size: 15px; box-shadow: 0 0 30px rgba(255,165,0,0.3);
+        }
+        .notification.show { opacity: 1; transform: translateX(0); }
+
+        .main-card {
+            background: linear-gradient(180deg, rgba(15, 12, 20, 0.97) 0%, rgba(8, 5, 12, 0.97) 100%);
+            border: 2px solid #2a2035; border-radius: 20px; padding: 35px 28px;
+            box-shadow: 0 0 80px rgba(255,165,0,0.08), 0 20px 60px rgba(0,0,0,0.9);
+            position: relative; overflow: hidden;
+        }
+        .main-card::before {
+            content: ''; position: absolute; top: -50%; left: -50%;
+            width: 200%; height: 200%;
+            background: radial-gradient(circle, rgba(255,165,0,0.03) 0%, transparent 70%);
+            animation: rotate 30s linear infinite;
+        }
+        @keyframes rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .main-card > * { position: relative; z-index: 1; }
+
+        .title { text-align: center; margin-bottom: 10px; }
+        .title h1 {
+            font-size: 32px; color: #ffa500;
+            text-shadow: 0 0 40px rgba(255,165,0,0.5); letter-spacing: 2px;
+        }
+        .title .subtitle { color: #888; font-size: 14px; margin-top: 5px; }
+        .divider { text-align: center; margin: 20px 0; color: #ffa500; font-size: 18px; letter-spacing: 6px; opacity: 0.6; }
+
+        .progress-bar { width: 100%; height: 5px; background: #1a1530; border-radius: 3px; margin: 20px 0; overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #ffa500, #ff6b00); border-radius: 3px; transition: width 0.5s ease; }
+        .progress-text { text-align: center; color: #888; font-size: 12px; margin-bottom: 20px; }
+
+        .question-block { display: none; animation: fadeSlideIn 0.4s ease; }
+        .question-block.active { display: block; }
+        @keyframes fadeSlideIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+        .question-number { color: #ffa500; font-size: 13px; letter-spacing: 2px; margin-bottom: 8px; text-transform: uppercase; }
+        .question-text { color: #e0d5c0; font-size: 20px; margin-bottom: 20px; line-height: 1.4; }
+
+        .question-image {
+            width: 100%; max-width: 500px; margin: 0 auto 20px;
+            border-radius: 12px; overflow: hidden;
+            border: 2px solid #2a2035;
+        }
+        .question-image img { width: 100%; height: auto; display: block; }
+
+        .options { display: flex; flex-direction: column; gap: 10px; }
+        .option {
+            background: rgba(255,255,255,0.03); border: 2px solid #2a2035; border-radius: 10px;
+            padding: 14px 16px; cursor: pointer; transition: all 0.3s;
+            color: #b0a898; font-size: 15px; text-align: left; user-select: none;
+            position: relative;
+        }
+        .option:hover { background: rgba(255,165,0,0.06); border-color: #ffa500; transform: translateX(4px); color: #ffa500; }
+        .option.selected { background: rgba(255,165,0,0.12); border-color: #ffa500; color: #ffa500; }
+        .option.correct { background: rgba(76,175,80,0.2) !important; border-color: #4caf50 !important; color: #4caf50 !important; }
+        .option.wrong { background: rgba(244,67,54,0.2) !important; border-color: #f44336 !important; color: #f44336 !important; }
+        .option-letter {
+            display: inline-block; width: 26px; height: 26px; border-radius: 50%;
+            background: rgba(255,165,0,0.15); text-align: center; line-height: 26px;
+            margin-right: 10px; font-weight: bold; color: #ffa500; font-size: 13px; flex-shrink: 0;
+        }
+        .option-icon {
+            position: absolute; right: 15px; top: 50%; transform: translateY(-50%);
+            font-size: 20px; display: none;
+        }
+        .option.correct .option-icon, .option.wrong .option-icon { display: block; }
+
+        .question-block.meme .option { color: #4caf50; border-color: #4caf50; background: rgba(76,175,80,0.08); }
+        .question-block.meme .option:hover { background: rgba(76,175,80,0.15); transform: translateX(4px); box-shadow: 0 5px 20px rgba(76,175,80,0.2); }
+        .question-block.meme .option.selected { background: rgba(76,175,80,0.2); }
+        .question-block.meme .option-letter { background: rgba(76,175,80,0.2); color: #4caf50; }
+
+        .explanation {
+            display: none; margin-top: 15px; padding: 15px;
+            border-radius: 8px; color: #c0b8a8; font-size: 14px; line-height: 1.5;
+        }
+        .explanation.show { display: block; animation: fadeSlideIn 0.3s ease; }
+        .explanation.correct-exp { background: rgba(76,175,80,0.08); border-left: 3px solid #4caf50; }
+        .explanation.wrong-exp { background: rgba(244,67,54,0.08); border-left: 3px solid #f44336; }
+
+        .buttons { display: flex; gap: 12px; justify-content: center; margin-top: 25px; }
+        .btn {
+            padding: 12px 30px; border-radius: 25px; font-size: 15px; font-weight: bold;
+            letter-spacing: 1px; cursor: pointer; transition: all 0.3s; border: none;
+        }
+        .btn-check {
+            background: linear-gradient(135deg, #ffa500, #ff6b00);
+            color: #fff; box-shadow: 0 5px 20px rgba(255,165,0,0.3);
+        }
+        .btn-check:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(255,165,0,0.5); }
+        .btn-check:disabled { background: #2a2035; color: #555; cursor: not-allowed; box-shadow: none; transform: none; }
+        .btn-prev { background: transparent; border: 2px solid #2a2035; color: #888; }
+        .btn-prev:hover { border-color: #ffa500; color: #ffa500; }
+
+        .score-block {
+            text-align: center; margin-top: 10px; color: #ffa500; font-size: 15px; font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        .result-block { display: none; animation: resultAppear 0.8s ease; text-align: center; }
+        .result-block.show { display: block; }
+        @keyframes resultAppear { 0% { opacity: 0; transform: scale(0.8) translateY(30px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+
+        .result-emoji { font-size: 80px; animation: bounce 1s ease infinite; margin-bottom: 15px; }
+        @keyframes bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+
+        .result-title { font-size: 28px; color: #ffa500; text-shadow: 0 0 30px rgba(255,165,0,0.5); margin-bottom: 8px; letter-spacing: 1px; }
+        .result-text { color: #aaa; font-size: 16px; margin-bottom: 20px; line-height: 1.5; }
+
+        .easter-egg {
+            margin-top: 15px; padding: 8px 15px;
+            color: #555; font-size: 13px;
+        }
+
+        .btn-restart { display: inline-block; background: transparent; border: 2px solid #ffa500; color: #ffa500; padding: 12px 30px; border-radius: 25px; font-size: 15px; cursor: pointer; transition: all 0.3s; letter-spacing: 1px; margin-top: 10px; }
+        .btn-restart:hover { background: rgba(255,165,0,0.1); box-shadow: 0 5px 20px rgba(255,165,0,0.3); }
+
+        @media (max-width: 600px) {
+            .main-card { padding: 20px 14px; }
+            .title h1 { font-size: 24px; }
+            .question-text { font-size: 17px; }
+            .option { font-size: 13px; padding: 12px; }
+            .buttons { flex-direction: column; }
+            .btn { width: 100%; text-align: center; }
+        }
+    </style>
+</head>
+<body>
+    <div class="particles-bg" id="particles"></div>
+
+    <div class="container">
+        <div class="main-card">
+            <div class="title">
+                <h1>🎯 CS2 — Ситуации</h1>
+                <div class="subtitle">5 вопросов, и давай по-честному</div>
+            </div>
+            <div class="divider">◆ ◆ ◆</div>
+
+            <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+            <div class="progress-text" id="progressText">Вопрос 0 из 5</div>
+
+            <div class="score-block" id="scoreDisplay" style="display:none;"></div>
+
+            <div id="questionsContainer"></div>
+
+            <div class="result-block" id="resultBlock"><div id="resultCard"></div></div>
+
+            <div class="buttons" id="buttonsContainer">
+                <button class="btn btn-prev" id="btnPrev" onclick="prevQuestion()" style="display:none;" type="button">← Назад</button>
+                <button class="btn btn-check" id="btnCheck" onclick="checkAnswer()" disabled type="button">Проверить</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="notification" id="notification"><span id="notificationText"></span></div>
+
+    <script>
+        const questions = [
+            {
+                text: "Играешь за CT на Mirage. Ты один остался против двоих, бомба на A. Что будешь делать?",
+                options: [
+                    "Пойду через коннектор, проверю углы, постараюсь снять по одному",
+                    "Спрячусь на B, пусть взрывается — зато не умру",
+                    "Кину смок на бомбу и побегу разминировать",
+                    "Побегу через джангл, может не заметят",
+                    "Напишу GG и буду ждать конца"
+                ],
+                correct: 0,
+                correctExplanation: "✅ Да! Через коннектор самый безопасный путь. Можно глянуть лестницу, выход на A. Времени ещё вагон, не спеши.",
+                wrongExplanations: [
+                    "",
+                    "❌ Не, так не пойдёт. Бомба на A, а ты на B — ты просто сольёшь раунд даже не попробовав. Надо хоть попытаться.",
+                    "❌ Не, это рандом. Враги могут простреливать смок или просто ждать тебя. Шансов мало.",
+                    "❌ Не, через джангл тебя спалят сразу. Там куча прострелов, просто умрёшь по дороге.",
+                    "❌ Не, сдаваться — последнее дело. Даже 1 в 2 можно вытащить если думать головой."
+                ]
+            },
+            {
+                text: "Ты за T, счёт 14-14, у тебя AWP. Тиммейты все умерли, ты один остался против двоих. Что делать будешь?",
+                options: [
+                    "Побегу с AWP как с калашом, вдруг повезёт",
+                    "Встану на позицию, подожду пока враги ошибутся, словлю на пик",
+                    "Забьюсь в угол и буду ждать ничью по времени",
+                    "Выкину AWP и возьму AK с пола",
+                    "Выйду в открытую, пусть решают кто круче"
+                ],
+                correct: 1,
+                correctExplanation: "✅ Да! С AWP в клатче главное — терпение. Не беги никуда, пусть сами лезут под твой выстрел. Один точный пик и раунд твой.",
+                wrongExplanations: [
+                    "❌ Не, бежать с AWP как с автоматом — это труп. Пока ты прицелишься, тебя уже снимут.",
+                    "",
+                    "❌ Не, прятаться и ждать ничью — это слабо. У тебя AWP, ты можешь забрать этот раунд. Не ссы.",
+                    "❌ Не, AWP в клатче решает. С AK тебе надо попасть несколько раз, а с AWP — один выстрел и всё.",
+                    "❌ Не, выходить в открытую — подарить раунд. Тебя просто расстреляют с двух сторон."
+                ]
+            },
+            {
+                text: "Inferno, счёт 12-12. Ваша команда постоянно умирает на банане. Что предложишь?",
+                options: [
+                    "Скажу «я первый» и пойду на банан сам",
+                    "Предложу через мид сыграть, а банан просто смоками закидаем",
+                    "Наору на тиммейтов что они руки не из того места",
+                    "Куплю AWP и буду стоять на базе",
+                    "Скажу всем бежать на B через банан толпой"
+                ],
+                correct: 1,
+                correctExplanation: "✅ Да! Если банан не заходит — не надо тупо долбиться. Меняем план: мид + банан в смоках. Гибкость решает.",
+                wrongExplanations: [
+                    "❌ Не, идти одному туда где все умирают — самоубийство. Тебя просто встретят впятером.",
+                    "",
+                    "❌ Не, ор только хуже сделает. Токсичность ещё никому не помогала катку выиграть.",
+                    "❌ Не, стоять с AWP на базе — это не решение. Ты просто выключишься из игры, а команда продолжит умирать.",
+                    "❌ Не, толпой бежать на банан — повторить ту же ошибку. Если враги его держат, они просто всех положат."
+                ]
+            },
+            {
+                text: "Эко-раунд, денег только на deagle. Что делать будешь?",
+                options: [
+                    "Побегу вперёд, попробую хедшот сделать",
+                    "Буду с командой, попробуем бомбу забрать или сделать пик",
+                    "Спрячусь и пересижу раунд",
+                    "Куплю флешку вместо дезерт игла",
+                    "Напишу врагам чтоб они тоже эко сыграли"
+                ],
+                correct: 1,
+                correctExplanation: "✅ Да! В эко главное — держаться вместе. Один хедшот с дезерт игла может перевернуть всё. Но действовать надо командой.",
+                wrongExplanations: [
+                    "❌ Не, бежать одному с дезерт иглом — почти гарантированная смерть. Против автоматов шансов мало в открытую.",
+                    "",
+                    "❌ Не, прятаться весь раунд — упустить шанс. Эко-раунды это возможность украсть победу если сыграть с головой.",
+                    "❌ Не, флешка без оружия — ты просто ослепишь и умрёшь. Лучше дезерт игл, он убивает с головы.",
+                    "❌ Не, писать врагам — это не тактика. Они не будут подыгрывать, просто убьют тебя."
+                ]
+            },
+            {
+                text: "",
+                image: "//avatars.mds.yandex.net/i?id=f978ebc47a5a4710f23b0c08683579fa_l-9569150-images-thumbs&n=13",
+                options: [
+                    "Спросить почему у меня 5 лвл",
+                    "Спросить почему у меня 5 лвл",
+                    "Спросить почему у меня 5 лвл",
+                    "Спросить почему у меня 5 лвл",
+                    "Спросить почему у меня 5 лвл"
+                ],
+                correct: [0, 1, 2, 3, 4],
+                correctExplanation: "✅ Единственный правильный ответ. Просто спроси почему у тебя 5 лвл. По факту, без лишнего шума.",
+                isMeme: true
+            }
+        ];
+
+        let currentQuestion = 0;
+        let selectedAnswer = null;
+        let checked = false;
+        let correctCount = 0;
+        let answers = new Array(5).fill(null);
+
+        function initParticles() {
+            const c = document.getElementById('particles');
+            const icons = ['🔫','💣','🎯','⚡','💀','🛡️','🔥','🎖️','💥','⭐'];
+            for (let i = 0; i < 20; i++) {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                p.textContent = icons[Math.floor(Math.random() * icons.length)];
+                p.style.left = Math.random() * 100 + '%';
+                p.style.animationDelay = Math.random() * 8 + 's';
+                p.style.animationDuration = (Math.random() * 5 + 5) + 's';
+                c.appendChild(p);
+            }
+        }
+
+        function renderQuestions() {
+            const container = document.getElementById('questionsContainer');
+            container.innerHTML = '';
+            questions.forEach((q, qi) => {
+                const block = document.createElement('div');
+                block.className = 'question-block' + (qi === 0 ? ' active' : '') + (q.isMeme ? ' meme' : '');
+                block.id = 'q' + qi;
+                let imageHTML = q.image ? `<div class="question-image"><img src="${q.image}" alt="Ситуация"></div>` : '';
+                let questionTextHTML = q.text ? `<div class="question-text">${q.text}</div>` : '';
+                block.innerHTML = `
+                    <div class="question-number">ВОПРОС ${qi + 1} ИЗ 5</div>
+                    ${imageHTML}
+                    ${questionTextHTML}
+                    <div class="options" id="options${qi}">
+                        ${q.options.map((o, oi) => `
+                            <div class="option" id="opt${qi}_${oi}" onclick="selectAnswer(${qi}, ${oi})">
+                                <span class="option-letter">${String.fromCharCode(65 + oi)}</span>${o}
+                                <span class="option-icon"></span>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="explanation" id="explanation${qi}"></div>
+                `;
+                container.appendChild(block);
+            });
+        }
+
+        function selectAnswer(qi, oi) {
+            if (checked) return;
+            selectedAnswer = oi;
+            const optionsDiv = document.getElementById('options' + qi);
+            if (optionsDiv) {
+                optionsDiv.querySelectorAll('.option').forEach((div, i) => {
+                    div.classList.toggle('selected', i === oi);
+                    if (!questions[qi].isMeme) div.classList.remove('correct', 'wrong');
+                    const icon = div.querySelector('.option-icon');
+                    if (icon) icon.textContent = '';
+                });
+            }
+            const expl = document.getElementById('explanation' + qi);
+            if (expl) { expl.classList.remove('show', 'correct-exp', 'wrong-exp'); expl.textContent = ''; }
+            updateButtons();
+        }
+
+        function updateButtons() {
+            const btnCheck = document.getElementById('btnCheck');
+            const btnPrev = document.getElementById('btnPrev');
+            if (checked) {
+                btnCheck.textContent = currentQuestion < 4 ? 'Дальше →' : '🏆 Результат';
+                btnCheck.disabled = false;
+            } else {
+                btnCheck.textContent = 'Проверить';
+                btnCheck.disabled = selectedAnswer === null;
+            }
+            btnPrev.style.display = (currentQuestion === 0 || checked) ? 'none' : 'inline-block';
+        }
+
+        function checkAnswer() {
+            if (checked) {
+                if (currentQuestion < 4) {
+                    document.getElementById('q' + currentQuestion).classList.remove('active');
+                    currentQuestion++;
+                    selectedAnswer = null; checked = false;
+                    document.getElementById('q' + currentQuestion).classList.add('active');
+                    if (answers[currentQuestion] !== null) restoreQuestionState(currentQuestion);
+                    updateButtons(); updateProgress();
+                } else { showResult(); }
+                return;
+            }
+            if (selectedAnswer === null) return;
+
+            const q = questions[currentQuestion];
+            let isCorrect = q.isMeme ? true : selectedAnswer === q.correct;
+            answers[currentQuestion] = isCorrect;
+            if (isCorrect) correctCount++;
+            checked = true;
+
+            const optionsDiv = document.getElementById('options' + currentQuestion);
+            if (optionsDiv) {
+                optionsDiv.querySelectorAll('.option').forEach((div, i) => {
+                    if (q.isMeme) { div.classList.add('correct'); div.querySelector('.option-icon').textContent = '✓'; }
+                    else if (i === q.correct) { div.classList.add('correct'); div.querySelector('.option-icon').textContent = '✓'; }
+                    else if (i === selectedAnswer && !isCorrect) { div.classList.add('wrong'); div.querySelector('.option-icon').textContent = '✗'; }
+                });
+            }
+
+            const expl = document.getElementById('explanation' + currentQuestion);
+            if (expl) {
+                if (q.isMeme) { expl.textContent = q.correctExplanation; expl.classList.add('correct-exp'); }
+                else if (isCorrect) { expl.textContent = q.correctExplanation; expl.classList.add('correct-exp'); expl.classList.remove('wrong-exp'); }
+                else { expl.textContent = q.wrongExplanations[selectedAnswer]; expl.classList.add('wrong-exp'); expl.classList.remove('correct-exp'); }
+                expl.classList.add('show');
+            }
+
+            updateButtons(); updateProgress();
+            const scoreDisplay = document.getElementById('scoreDisplay');
+            scoreDisplay.style.display = 'block';
+            scoreDisplay.textContent = `✅ ${correctCount} из ${currentQuestion + 1} правильно`;
+        }
+
+        function restoreQuestionState(qi) {
+            const q = questions[qi];
+            const optionsDiv = document.getElementById('options' + qi);
+            if (!optionsDiv) return;
+            selectedAnswer = null; checked = true;
+            optionsDiv.querySelectorAll('.option').forEach((div, i) => {
+                div.classList.remove('selected');
+                if (q.isMeme || i === q.correct) { div.classList.add('correct'); div.querySelector('.option-icon').textContent = '✓'; }
+            });
+            const expl = document.getElementById('explanation' + qi);
+            if (expl) { expl.textContent = q.correctExplanation; expl.classList.add('correct-exp', 'show'); expl.classList.remove('wrong-exp'); }
+            const scoreDisplay = document.getElementById('scoreDisplay');
+            scoreDisplay.style.display = 'block';
+            scoreDisplay.textContent = `✅ ${correctCount} из ${qi + 1} правильно`;
+        }
+
+        function prevQuestion() {
+            if (currentQuestion > 0 && !checked) {
+                document.getElementById('q' + currentQuestion).classList.remove('active');
+                currentQuestion--; selectedAnswer = null;
+                document.getElementById('q' + currentQuestion).classList.add('active');
+                updateButtons(); updateProgress();
+            }
+        }
+
+        function updateProgress() {
+            const answered = answers.filter(a => a !== null).length;
+            document.getElementById('progressFill').style.width = (answered / 5 * 100) + '%';
+            document.getElementById('progressText').textContent = `Вопрос ${Math.min(answered + 1, 5)} из 5`;
+        }
+
+        function showResult() {
+            document.getElementById('questionsContainer').style.display = 'none';
+            document.getElementById('buttonsContainer').style.display = 'none';
+            document.querySelector('.progress-bar').style.display = 'none';
+            document.querySelector('.progress-text').style.display = 'none';
+            document.getElementById('scoreDisplay').style.display = 'none';
+            document.getElementById('resultBlock').classList.add('show');
+
+            let emoji, title, text;
+            if (correctCount === 5) { emoji = '🏆'; title = 'Красава!'; text = '5 из 5! Реально шаришь, можно на про-сцену идти.'; }
+            else if (correctCount >= 3) { emoji = '🎯'; title = 'Неплохо!'; text = `${correctCount} из 5. Норм, большинство ситуаций знаешь. Ещё чуть-чуть и будешь тащить.`; }
+            else if (correctCount >= 1) { emoji = '🤔'; title = 'Ну бывает...'; text = `${correctCount} из 5. Надо ещё поиграть, но ты на правильном пути. Главное не токсить.`; }
+            else { emoji = '💀'; title = 'Жёстко...'; text = `0 из 5. Похоже ты просто бегаешь и стреляешь. Может глянуть пару гайдов на ютубе?`; }
+
+            document.getElementById('resultCard').innerHTML = `
+                <div class="result-emoji">${emoji}</div>
+                <div class="result-title">${title}</div>
+                <div class="result-text">${text}</div>
+                <div class="easter-egg">Влад ГО в доту</div>
+                <button class="btn-restart" onclick="restart()" type="button">🔄 Пройти ещё раз</button>
+            `;
+        }
+
+        function restart() {
+            currentQuestion = 0; selectedAnswer = null; checked = false; correctCount = 0;
+            answers = new Array(5).fill(null);
+            document.getElementById('questionsContainer').style.display = 'block';
+            document.getElementById('buttonsContainer').style.display = 'flex';
+            document.querySelector('.progress-bar').style.display = 'block';
+            document.querySelector('.progress-text').style.display = 'block';
+            document.getElementById('scoreDisplay').style.display = 'none';
+            document.getElementById('resultBlock').classList.remove('show');
+            renderQuestions(); showQuestion(0); updateButtons(); updateProgress();
+        }
+
+        function showQuestion(qi) {
+            document.querySelectorAll('.question-block').forEach((b, i) => b.classList.toggle('active', i === qi));
+            updateButtons(); updateProgress();
+        }
+
+        initParticles(); renderQuestions(); showQuestion(0); updateButtons(); updateProgress();
+    </script>
+</body>
+</html>
